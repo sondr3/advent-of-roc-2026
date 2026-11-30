@@ -4,14 +4,15 @@ import pf.OsStr
 import pf.Stdout
 import parser.Parser
 
-# parseAnswer : Parser(Parser.Utf8.Bytes, [Unanswered, NilAnswer, IntAnswer(U64)], _)
 parseAnswer = {
 	Parser.Utf8.codeunit('#')
 }
 
-Puzzle : { name : Try(Str, [Unnamed]) }
+Answer : [Unanswered, NilAnswer, IntAnswer(U64)]
 
-# is_whitespace : Parser.Utf8.Bytes -> Bool
+# Puzzle : { name : Try(Str, [None]), comment : Try(Str, [None]), p1 : Answer, p2: Answer }
+Puzzle : { name : Try(Str, [None]), comment : Try(Str, [None]) }
+
 is_whitespace = |n| n == ' ' or n == '\t'
 
 skip_ws = |parser| Parser.const(|n| n)
@@ -19,12 +20,11 @@ skip_ws = |parser| Parser.const(|n| n)
 	.keep(parser)
 	.skip(Parser.chomp_while(is_whitespace))
 
-# parse_name : Parser(Parser.Utf8.Bytes, Try(Str, _), _)
 parse_key = Parser.Utf8.codeunit_satisfies(|n| (n >= 'a' and n <= 'z') or (n >= '1' and n <= '9') or n == '_')
 	.one_or_more()
 	.map(Str.from_utf8_lossy)
 
-parse_answer : Parser(Parser.Utf8.Bytes, [Unanswered, NilAnswer, IntAnswer(U64)], _)
+parse_answer : Parser(Parser.Utf8.Bytes, Answer, _)
 parse_answer = Parser.one_of([Parser.Utf8.digits({}).map(|n| IntAnswer(n)), Parser.Utf8.string("nil").map(|_| NilAnswer), Parser.const(Unanswered)])
 
 expect (parse_answer).parse_str("2") == Ok(IntAnswer(2))
@@ -32,26 +32,49 @@ expect (parse_answer).parse_str("nil") == Ok(NilAnswer)
 expect (parse_answer).parse_str("") == Ok(Unanswered)
 expect (parse_answer).parse_str("wrong").is_err()
 
-parse_value = Parser.Utf8.codeunit_satisfies(|n| (n >= 'a' and n <= 'z') or (n >= '1' and n <= '9'))
-	.one_or_more()
+parse_text = Parser.chomp_while(|b| b != '"')
 	.map(Str.from_utf8_lossy)
+	.between(Parser.Utf8.codeunit('"'), Parser.Utf8.codeunit('"'))
 
-parse_entry = Parser.const(|n| { key: n})
+expect (parse_text).parse_str("\"quote\"") == Ok("quote")
+
+parse_value = Parser.alt(Parser.const(|n| QuotedText(n)).keep(parse_text), Parser.const(|n| AnAnswer(n)).keep(parse_answer))
+
+parse_entry = Parser.const(|k| |v| { key: k, value: v })
 	.keep(parse_key)
 	.skip(skip_ws(Parser.Utf8.codeunit('=')))
+	.keep(parse_value)
 
-puzzle : Parser(Parser.Utf8.Bytes, Puzzle, _)
-puzzle = Parser.const({ name: Ok("wtf") })
+parse_entries = parse_entry.sep_by_one_or_more(skip_ws(Parser.Utf8.codeunit(',')))
+
+expect (parse_entries).parse_str("p1 = 2, p2 = 3") == Ok([{ key: "p1", value: AnAnswer(IntAnswer(2)) }, { key: "p2", value: AnAnswer(IntAnswer(3)) }])
+expect (parse_entries).parse_str("p1 = 123, p2 = 456") == Ok([{ key: "p1", value: AnAnswer(IntAnswer(123)) }, { key: "p2", value: AnAnswer(IntAnswer(456)) }])
+expect (parse_entries).parse_str("p1 =123, p2= 456") == Ok([{ key: "p1", value: AnAnswer(IntAnswer(123)) }, { key: "p2", value: AnAnswer(IntAnswer(456)) }])
+expect (parse_entries).parse_str("p1=5360891,p2=0") == Ok([{ key: "p1", value: AnAnswer(IntAnswer(5360891)) }, { key: "p2", value: AnAnswer(IntAnswer(0)) }])
+expect (parse_entries).parse_str("p1=9876") == Ok([{ key: "p1", value: AnAnswer(IntAnswer(9876)) }])
+expect (parse_entries).parse_str("p2=5432") == Ok([{ key: "p2", value: AnAnswer(IntAnswer(5432)) }])
+expect (parse_entries).parse_str("p1=nil") == Ok([{ key: "p1", value: AnAnswer(NilAnswer) }])
+expect (parse_entries).parse_str("p1= 123, p2 =nil") == Ok([{ key: "p1", value: AnAnswer(IntAnswer(123)) }, { key: "p2", value: AnAnswer(NilAnswer) }])
+
+expect (parse_entries).parse_str("name=\"name\", p1=nil") == Ok([{ key: "name", value: QuotedText("name") }, { key: "p1", value: AnAnswer(NilAnswer) }])
+expect (parse_entries).parse_str("name =   \"opa\" ,p2=5432") == Ok([{ key: "name", value: QuotedText("opa") }, { key: "p2", value: AnAnswer(IntAnswer(5432)) }])
+
+get_text = |vals, k| match vals.keep_if(|{ key, .. }| key == k) {
+	[{ value: QuotedText(val), .. }] => Ok(val)
+	_ => Err(None)
+}
+
+parse_puzzle : Parser(Parser.Utf8.Bytes, Puzzle, _)
+parse_puzzle = Parser.const(|vals| { name: get_text(vals, "name"), comment: Err(None) })
 	.skip(Parser.Utf8.codeunit('#'))
-	.skip(Parser.Utf8.codeunit('{'))
-	# .keep(parse_name)
-	.skip(Parser.Utf8.codeunit('}'))
+	.keep(parse_entries.between(Parser.Utf8.codeunit('{'), Parser.Utf8.codeunit('}')))
 
 main! : List(OsStr) => Try({}, _)
 main! = |_| {
 	Stdout.line!("Hello, world!")
 }
 
-expect (parse_entry).parse_str("name=") == Ok({ key: "name" })
-expect (parse_entry).parse_str("name    =  ") == Ok({ key: "name" })
-expect (puzzle).parse_str("#{}") == Ok({ name: Ok("wtf") })
+expect {
+	result = (parse_puzzle).parse_str("#{name=\"wut\"}")
+	result == Ok({ name: Ok("wut"), comment: Err(None) })
+}
