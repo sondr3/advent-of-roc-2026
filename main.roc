@@ -65,7 +65,7 @@ get_text = |vals, k| match vals.keep_if(|{ key, .. }| key == k) {
 }
 
 parse_puzzle : Parser(Parser.Utf8.Bytes, Puzzle, _)
-parse_puzzle = Parser.const(|vals| { name: get_text(vals, "name"), comment: Err(None) })
+parse_puzzle = Parser.const(|vals| { name: get_text(vals, "name"), comment: get_text(vals, "comment") })
 	.skip(Parser.Utf8.codeunit('#'))
 	.keep(parse_entries.between(Parser.Utf8.codeunit('{'), Parser.Utf8.codeunit('}')))
 
