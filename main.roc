@@ -11,6 +11,7 @@ parseAnswer = {
 
 Puzzle : { name : Try(Str, [Unnamed]) }
 
+# is_whitespace : Parser.Utf8.Bytes -> Bool
 is_whitespace = |n| n == ' ' or n == '\t'
 
 skip_ws = |parser| Parser.const(|n| n)
@@ -19,7 +20,19 @@ skip_ws = |parser| Parser.const(|n| n)
 	.skip(Parser.chomp_while(is_whitespace))
 
 # parse_name : Parser(Parser.Utf8.Bytes, Try(Str, _), _)
-parse_key = Parser.Utf8.codeunit_satisfies(|n| (n >= 'a' and n <= 'z') or n == '_')
+parse_key = Parser.Utf8.codeunit_satisfies(|n| (n >= 'a' and n <= 'z') or (n >= '1' and n <= '9') or n == '_')
+	.one_or_more()
+	.map(Str.from_utf8_lossy)
+
+parse_answer : Parser(Parser.Utf8.Bytes, [Unanswered, NilAnswer, IntAnswer(U64)], _)
+parse_answer = Parser.one_of([Parser.Utf8.digits({}).map(|n| IntAnswer(n)), Parser.Utf8.string("nil").map(|_| NilAnswer), Parser.const(Unanswered)])
+
+expect (parse_answer).parse_str("2") == Ok(IntAnswer(2))
+expect (parse_answer).parse_str("nil") == Ok(NilAnswer)
+expect (parse_answer).parse_str("") == Ok(Unanswered)
+expect (parse_answer).parse_str("wrong").is_err()
+
+parse_value = Parser.Utf8.codeunit_satisfies(|n| (n >= 'a' and n <= 'z') or (n >= '1' and n <= '9'))
 	.one_or_more()
 	.map(Str.from_utf8_lossy)
 
