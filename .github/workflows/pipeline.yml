@@ -1,0 +1,44 @@
+name: pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline:
+    name: AoC
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.REPO_TOKEN }}
+          submodules: true
+
+      - id: roc
+        uses: roc-lang/setup-roc@19c9da4f0158ca74c4ac27d8999c17b5c2739cbf
+        with:
+          version: 0.1.0
+
+      - name: formatting
+        run: roc fmt --check
+
+      - name: test
+        run: roc test
+
+      # Also save the cache when the job fails, so tests that passed stay cached.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always() && steps.roc.outputs.cache-key != ''
+        with:
+          path: ${{ steps.roc.outputs.cache-path }}
+          key: ${{ steps.roc.outputs.cache-key }}
