@@ -12,10 +12,11 @@ pad_day = |d| match d {
 expect pad_day(6) == "06"
 expect pad_day(12) == "12"
 
-Answer : [Unanswered, NilAnswer, IntAnswer(U64)]
 Puzzle := {
  name : Try(Str, [None]), comment : Try(Str, [None]), p1 : Answer, p2 : Answer, input : Str 
 }.{
+	Answer : [Unanswered, NilAnswer, IntAnswer(U64)]
+
 	read! : U64, U8 => Try(List(Puzzle), _)
 	read! = |year, day| {
 		input : Path
