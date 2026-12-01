@@ -5,7 +5,8 @@ import pf.Stdout
 import parser.Parser
 
 Answer : [Unanswered, NilAnswer, IntAnswer(U64)]
-Puzzle : { name : Try(Str, [None]), comment : Try(Str, [None]), p1 : Answer, p2: Answer }
+
+Puzzle : { name : Try(Str, [None]), comment : Try(Str, [None]), p1 : Answer, p2 : Answer, input : Str }
 
 is_whitespace = |n| n == ' ' or n == '\t'
 
@@ -53,21 +54,56 @@ expect (parse_entries).parse_str("p1= 123, p2 =nil") == Ok([{ key: "p1", value: 
 expect (parse_entries).parse_str("name=\"name\", p1=nil") == Ok([{ key: "name", value: QuotedText("name") }, { key: "p1", value: AnAnswer(NilAnswer) }])
 expect (parse_entries).parse_str("name =   \"opa\" ,p2=5432") == Ok([{ key: "name", value: QuotedText("opa") }, { key: "p2", value: AnAnswer(IntAnswer(5432)) }])
 
+body_len : List(U8) -> U64
+body_len = |input| {
+	Str.from_utf8_lossy(input).split_on("\n").keep_until(
+		|n| match n.to_utf8() {
+			['#', '{', ..] => True
+			_ => False
+		},
+	)
+		|> List.intersperse("\n")
+		|> List.fold("", Str.concat)
+		|> Str.to_utf8
+		|> List.len
+}
+
+expect {
+	input =
+		\\1 2 3
+		\\4 5 6
+		\\#{name=foo}
+	res = body_len(Str.to_utf8(input))
+	res == 11
+}
+
 get_text = |vals, k| match vals.keep_if(|{ key, .. }| key == k) {
 	[{ value: QuotedText(val), .. }] => Ok(val)
 	_ => Err(None)
 }
 
-get_answer = |vals, k| match vals.keep_if(|{ key, ..}| key == k) {
+get_answer = |vals, k| match vals.keep_if(|{ key, .. }| key == k) {
 	[{ value: AnAnswer(ans), .. }] => ans
 	_ => Unanswered
 }
 
+parse_body = Parser.custom(
+	|input| {
+		len = body_len(input)
+		Ok({ value: Str.from_utf8_lossy(input.take_first(len)).trim(), rest: input.drop_first(len) })
+	},
+)
+
 parse_puzzle : Parser(Parser.Utf8.Bytes, Puzzle, _)
-parse_puzzle = Parser.const(|vals| { name: get_text(vals, "name"), comment: get_text(vals, "comment"), p1: get_answer(vals, "p1"), p2: get_answer(vals, "p2") })
+parse_puzzle = Parser.const(|vals| |body| { name: get_text(vals, "name"), comment: get_text(vals, "comment"), p1: get_answer(vals, "p1"), p2: get_answer(vals, "p2"), input: body })
 	.skip(Parser.Utf8.codeunit('#'))
 	.keep(parse_entries.between(Parser.Utf8.codeunit('{'), Parser.Utf8.codeunit('}')))
 	.skip(Parser.Utf8.codeunit('\n'))
+	.keep(parse_body)
+	.skip(Parser.maybe(Parser.Utf8.codeunit('\n')))
+
+parse_puzzles : Parser(Parser.Utf8.Bytes, List(Puzzle), _)
+parse_puzzles = parse_puzzle.one_or_more()
 
 main! : List(OsStr) => Try({}, _)
 main! = |_| {
@@ -75,11 +111,9 @@ main! = |_| {
 }
 
 expect {
-	result = (parse_puzzle).parse_str("#{name=\"wut\"}\n")
-	result == Ok({ name: Ok("wut"), comment: Err(None), p1: Unanswered, p2: Unanswered })
-}
-
-expect {
-	result = (parse_puzzle).parse_str("#{p1 = 123, p2 = 456}\n")
-	result == Ok({ name: Err(None), comment: Err(None), p1: IntAnswer(123), p2: IntAnswer(456) })
+	result = (parse_puzzles).parse_str("#{name=\"wut\"}\n1 2 3\n4 5 6\n#{p1 = 123, p2 = 456}\n....#\n#....")
+	result == Ok([
+		{ name: Ok("wut"), comment: Err(None), p1: Unanswered, p2: Unanswered, input: "1 2 3\n4 5 6" },
+		{ name: Err(None), comment: Err(None), p1: IntAnswer(123), p2: IntAnswer(456), input: "....#\n#...." }
+	])
 }
