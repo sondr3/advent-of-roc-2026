@@ -36,6 +36,9 @@ jobs:
       - name: test
         run: roc test
 
+      - name: check
+        run: roc run main.roc all
+
       # Also save the cache when the job fails, so tests that passed stay cached.
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always() && steps.roc.outputs.cache-key != ''
