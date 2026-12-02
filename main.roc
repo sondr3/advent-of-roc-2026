@@ -3,8 +3,9 @@ app [main!] { parser: "https://github.com/lukewilliamboswell/roc-parser/releases
 import pf.OsStr
 import pf.Stdout
 import Day01
+import Day02
 
-solutions = [Day01.solve!]
+solutions = [Day01.solve!, Day02.solve!]
 
 main! : List(OsStr) => Try({}, _)
 main! = |args| {
