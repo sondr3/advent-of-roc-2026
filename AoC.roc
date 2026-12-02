@@ -45,7 +45,7 @@ solve_part! = |answer, input, part| {
 		NilAnswer => Unanswered
 		val => {
 			ans = part(input)?
-			if part(input)? == val Correct else Wrong(ans)
+			if ans == val Correct else Wrong(ans)
 		}
 	}
 	end = Utc.now!()
