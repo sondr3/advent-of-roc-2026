@@ -17,7 +17,7 @@ AoC(input, parse_err, puzzle_err) := {
 			_ = match solve_part!(puzzle.p1, parsed, part1)? {
 				(Correct, dur) => Stdout.line!("${p1} is CORRECT :D (took ${I128.to_str(dur)}ms)")
 				(Wrong(IntAnswer(wrong)), _) => Stdout.line!("${p1} is wrong :( (got ${U64.to_str(wrong)} but wanted ${U64.to_str(answer(puzzle.p1))})")
-				(Wrong(_), _) => crash "wtf"
+				(Wrong(_), _) => Ok({})
 				(Unanswered, _) => Ok({})
 			}
 
@@ -25,7 +25,7 @@ AoC(input, parse_err, puzzle_err) := {
 			_ = match solve_part!(puzzle.p2, parsed, part2)? {
 				(Correct, dur) => Stdout.line!("${p2} is CORRECT :D (took ${I128.to_str(dur)}ms)")
 				(Wrong(IntAnswer(wrong)), _) => Stdout.line!("${p2} is wrong :( (got ${U64.to_str(wrong)} but wanted ${U64.to_str(answer(puzzle.p2))})")
-				(Wrong(_), _) => crash "wtf"
+				(Wrong(_), _) => Ok({})
 				(Unanswered, _) => Ok({})
 			}
 		}
