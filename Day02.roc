@@ -29,7 +29,6 @@ move2 = |ins, ops| {
 		(o, next(ins, o))
 	})
 	|> List.sort_by_reversed(|(_, v)| v)
-	# dbg res.map(|(op, cnt)| (Str.from_utf8_lossy([op]), cnt))
 	Ok((res.first()?, res.map(|(k, _)| k).drop_first(1)))
 }
 
