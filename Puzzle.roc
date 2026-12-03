@@ -12,9 +12,7 @@ pad_day = |d| match d {
 expect pad_day(6) == "06"
 expect pad_day(12) == "12"
 
-Puzzle := {
- name : Try(Str, [None]), comment : Try(Str, [None]), p1 : Answer, p2 : Answer, input : Str 
-}.{
+Puzzle := { name : Try(Str, [None]), comment : Try(Str, [None]), p1 : Answer, p2 : Answer, input : Str }.{
 	Answer : [Unanswered, NilAnswer, IntAnswer(U64)]
 
 	read! : U64, U8 => Try(List(Puzzle), _)
@@ -127,8 +125,5 @@ parse_puzzles = parse_puzzle.one_or_more()
 
 expect {
 	result = (parse_puzzles).parse_str("#{name=\"wut\"}\n1 2 3\n4 5 6\n#{p1 = 123, p2 = 456}\n....#\n#....")
-	result == Ok([
-		{ name: Ok("wut"), comment: Err(None), p1: Unanswered, p2: Unanswered, input: "1 2 3\n4 5 6" },
-		{ name: Err(None), comment: Err(None), p1: IntAnswer(123), p2: IntAnswer(456), input: "....#\n#...." }
-	])
+	result == Ok([{ name: Ok("wut"), comment: Err(None), p1: Unanswered, p2: Unanswered, input: "1 2 3\n4 5 6" }, { name: Err(None), comment: Err(None), p1: IntAnswer(123), p2: IntAnswer(456), input: "....#\n#...." }])
 }

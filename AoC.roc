@@ -2,51 +2,43 @@ import Puzzle
 import pf.Stdout
 import pf.Utc
 
-AoC(input, parse_err, puzzle_err) := {
-	parser : Str -> Try(input, parse_err)
-	part1 : input -> Try(Puzzle.Answer, puzzle_err)
-	part2 : input -> Try(Puzzle.Answer, puzzle_err)
-}.{
+AoC(input, parse_err, puzzle_err) := { parser : Str -> Try(input, parse_err), part1 : input -> Try(Puzzle.Answer, puzzle_err), part2 : input -> Try(Puzzle.Answer, puzzle_err) }.{
 	solve! = |{ parser, part1, part2 }, year, day| {
-		_ = Stdout.line!("Answers for ${U64.to_str(year)}, day ${U8.to_str(day)}")
+		_ = Stdout.line!("Answer for ${U64.to_str(year)}, day ${U8.to_str(day)}")
 		puzzles = Puzzle.read!(year, day)?
 		for puzzle in puzzles {
 			parsed = parser(puzzle.input)?
-
-			p1 = "  Part 1 in ${puzzle.name ?? ""}"
-			_ = match solve_part!(puzzle.p1, parsed, part1)? {
-				(Correct, dur) => Stdout.line!("${p1} is CORRECT :D (took ${I128.to_str(dur)}ms)")
-				(Wrong(IntAnswer(wrong)), _) => Stdout.line!("${p1} is wrong :( (got ${U64.to_str(wrong)} but wanted ${U64.to_str(answer(puzzle.p1))})")
-				(Wrong(_), _) => Ok({})
-				(Unanswered, _) => Ok({})
-			}
-
-			p2 = "  Part 2 in ${puzzle.name ?? ""}"
-			_ = match solve_part!(puzzle.p2, parsed, part2)? {
-				(Correct, dur) => Stdout.line!("${p2} is CORRECT :D (took ${I128.to_str(dur)}ms)")
-				(Wrong(IntAnswer(wrong)), _) => Stdout.line!("${p2} is wrong :( (got ${U64.to_str(wrong)} but wanted ${U64.to_str(answer(puzzle.p2))})")
-				(Wrong(_), _) => Ok({})
-				(Unanswered, _) => Ok({})
-			}
+			_ = print_part!(puzzle.name, puzzle.p1, parsed, part1, 1)
+			_ = print_part!(puzzle.name, puzzle.p2, parsed, part2, 2)
 		}
 		Ok({})
 	}
+}
 
-	answer = |ans| match ans {
-		IntAnswer(val) => val,
-		_ => 0
+get_answer = |ans| match ans {
+	IntAnswer(val) => val
+	_ => 0
+}
+
+print_part! = |name, answer, parsed, part, p| {
+	if (answer == Unanswered) return Ok({})
+	_ = Stdout.write!("> ${name ?? ""}, part ${U8.to_str(p)} ")
+	match solve_part!(answer, parsed, part)? {
+		(Correct(ans), dur) => Stdout.line!("correct: ${U64.to_str(ans)} (took ${I128.to_str(dur)}ms)")
+		(Wrong(wrong), _) => Stdout.line!("failed: expected ${U64.to_str(get_answer(answer))} but got ${U64.to_str(wrong)}")
+		(NilAnswer(ans), _) => Stdout.line!("has `nil` as answer but got ${U64.to_str(ans)}")
+		(Unanswered, _) => Stdout.line!("")
 	}
 }
 
 solve_part! = |answer, input, part| {
 	start = Utc.now!()
-	found = match answer {
-		Unanswered => Unanswered
-		NilAnswer => Unanswered
-		val => {
-			ans = part(input)?
-			if ans == val Correct else Wrong(ans)
-		}
+	attempt = part(input)?
+	found = match (attempt, answer) {
+		(IntAnswer(a), IntAnswer(b)) if a == b => Correct(a)
+		(IntAnswer(a), IntAnswer(b)) if a != b => Wrong(a)
+		(IntAnswer(a), NilAnswer) => NilAnswer(a)
+		_ => Unanswered
 	}
 	end = Utc.now!()
 
