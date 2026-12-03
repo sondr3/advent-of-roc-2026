@@ -31,7 +31,7 @@ jobs:
           version: 0.1.0
 
       - name: formatting
-        run: roc fmt --check
+        run: roc fmt . --check
 
       - name: test
         run: roc test
