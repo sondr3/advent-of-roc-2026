@@ -24,5 +24,5 @@ part1 = |input| solve(input, |_, ops| ops)
 part2 = |input| solve(input, |ins, ops| ops.sort_by_reversed(|o| next(ins, o)))
 
 Day02 := {}.{
-	solve! = || AoC.{ parser, part1, part2 }.solve!(2026, 2)
+	solve! = |filter| AoC.{ parser, part1, part2 }.solve!(2026, 2, filter)
 }

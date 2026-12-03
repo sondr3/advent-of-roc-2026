@@ -25,5 +25,5 @@ part1 = |vals| Ok(IntAnswer(part(vals, List.sort_by_reversed)))
 part2 = |vals| Ok(IntAnswer(part(vals, List.sort_by)))
 
 Day01 := {}.{
-	solve! = || AoC.{ parser, part1, part2 }.solve!(2026, 1)
+	solve! = |filter| AoC.{ parser, part1, part2 }.solve!(2026, 1, filter)
 }
